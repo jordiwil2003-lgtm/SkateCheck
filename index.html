@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="nl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkateCheck - Flatground Trick Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        skate: {
+                            bg: '#0f172a',
+                            card: '#1e293b',
+                            cardHover: '#334155',
+                            accent: '#10b981', // Neon groen
+                            amber: '#f59e0b',  // Oranje/amber
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* Subtle modal animation */
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.95) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-modal {
+            animation: modalIn 0.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-emerald-500 selection:text-white">
+
+    <!-- Header & Progress Section -->
+    <header class="sticky top-0 z-30 bg-[#0f172a]/90 backdrop-blur-md border-b border-slate-800 shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <!-- Logo & Title -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                        <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Skate<span class="text-emerald-400">Check</span></h1>
+                        <p class="text-xs text-slate-400 font-medium">Flatground Trick Tracker</p>
+                    </div>
+                </div>
+
+                <!-- Live Progress Bar -->
+                <div class="w-full sm:w-80 bg-slate-800/80 p-3 rounded-xl border border-slate-700/60">
+                    <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+                        <span class="text-slate-300">Voortgang</span>
+                        <span id="progress-text" class="text-emerald-400">0 / 0 (0%)</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden">
+                        <div id="progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search & Filters -->
+            <div class="mt-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                <!-- Search Input -->
+                <div class="relative flex-1 max-w-md">
+                    <svg class="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                    </svg>
+                    <input
+                        type="text"
+                        id="search-input"
+                        placeholder="Zoek een trick (bijv. Kickflip, Ollie...)"
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-800/90 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                    >
+                </div>
+
+                <!-- Filter Buttons -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+                    <button data-filter="all" class="filter-btn active px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20">
+                        Alles
+                    </button>
+                    <button data-filter="done" class="filter-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700 flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                        Behaald
+                    </button>
+                    <button data-filter="todo" class="filter-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700">
+                        Nog te doen
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+
+        <!-- Basic Tricks Section -->
+        <section id="section-basic">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-6 bg-amber-500 rounded-full"></span>
+                    <h2 class="text-xl sm:text-2xl font-bold text-white">Basic Tricks</h2>
+                </div>
+                <span id="basic-count" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">0 / 0</span>
+            </div>
+            <div id="grid-basic" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+                <!-- Kaarten worden hier dynamisch ingeladen -->
+            </div>
+        </section>
+
+        <!-- Flip and Shove-It Tricks Section -->
+        <section id="section-flip">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-6 bg-emerald-500 rounded-full"></span>
+                    <h2 class="text-xl sm:text-2xl font-bold text-white">Flip and Shove-It Tricks</h2>
+                </div>
+                <span id="flip-count" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">0 / 0</span>
+            </div>
+            <div id="grid-flip" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+                <!-- Kaarten worden hier dynamisch ingeladen -->
+            </div>
+        </section>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden text-center py-16">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-800 flex items-center justify-center text-slate-500">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                </svg>
+            </div>
+            <h3 class="text-lg font-bold text-white">Geen tricks gevonden</h3>
+            <p class="text-sm text-slate-400 mt-1">Probeer een andere zoekterm of pas je filter aan.</p>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 py-6 text-center text-xs text-slate-500">
+        <p>Alle video's en notities worden lokaal en veilig in je browser opgeslagen via IndexedDB.</p>
+    </footer>
+
+    <!-- Trick Detail Modal -->
+    <div id="trick-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="animate-modal w-full max-w-lg bg-slate-800 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            
+            <!-- Modal Header -->
+            <div class="flex items-start justify-between p-5 border-b border-slate-700/80">
+                <div>
+                    <span id="modal-category" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-slate-700 text-amber-400 mb-2">Categorie</span>
+                    <h3 id="modal-title" class="text-xl sm:text-2xl font-extrabold text-white leading-tight">Trick Naam</h3>
+                </div>
+                <button id="close-modal-btn" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-700 transition" aria-label="Sluiten">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Body (scrollable) -->
+            <div class="p-5 overflow-y-auto space-y-5">
+                
+                <!-- Status Badge -->
+                <div id="modal-status-badge" class="hidden items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm font-semibold">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>Trick behaald! Video is opgeslagen.</span>
+                </div>
+
+                <!-- Video Preview Container -->
+                <div id="video-preview-container" class="hidden space-y-2">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Jouw bewijsvideo</label>
+                    <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-700">
+                        <video id="modal-video-player" controls playsinline class="w-full max-h-64 object-contain bg-black"></video>
+                    </div>
+                </div>
+
+                <!-- Upload Local Video -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Video uploaden (lokaal bestand)
+                    </label>
+                    <label for="video-file-input" class="flex flex-col items-center justify-center w-full p-5 border-2 border-dashed border-slate-600 rounded-xl cursor-pointer bg-slate-900/50 hover:bg-slate-900 hover:border-emerald-500 transition group">
+                        <svg class="w-8 h-8 text-slate-400 group-hover:text-emerald-400 mb-2 transition" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                        </svg>
+                        <span class="text-sm font-medium text-slate-300 group-hover:text-white">Klik om een video te kiezen</span>
+                        <span class="text-xs text-slate-500 mt-1">MP4, MOV, WebM (opgeslagen in browser)</span>
+                        <input id="video-file-input" type="file" accept="video/*" class="hidden">
+                    </label>
+                </div>
+
+                <!-- Alternative: Video URL -->
+                <div class="space-y-2">
+                    <label for="video-url-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Of plak een directe video-URL (optioneel)
+                    </label>
+                    <div class="flex gap-2">
+                        <input
+                            type="url"
+                            id="video-url-input"
+                            placeholder="https://voorbeeld.nl/mijn-trick.mp4"
+                            class="flex-1 px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        >
+                        <button id="save-url-btn" type="button" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm rounded-xl transition">
+                            Gebruik
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Notes -->
+                <div class="space-y-2">
+                    <label for="trick-note-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Notitie (datum, skatepark, tip)
+                    </label>
+                    <textarea
+                        id="trick-note-input"
+                        rows="3"
+                        placeholder="Bijv. Gelockt op het skatepark in Rotterdam op 12 mei!"
+                        class="w-full px-3 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                    ></textarea>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 border-t border-slate-700/80 bg-slate-900/50 flex items-center justify-between gap-3">
+                <button id="delete-video-btn" type="button" class="hidden px-4 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-sm font-semibold transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                    </svg>
+                    Verwijder video
+                </button>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button id="save-note-btn" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition">
+                        Opslaan & Sluiten
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification (replaces alert()) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-slate-800 border border-slate-600 text-white text-sm font-semibold shadow-2xl opacity-0 pointer-events-none transition-all duration-300 translate-y-4">
+        Melding
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. EXACT TRICK DATA
+        // ==========================================
+        const BASIC_TRICKS = [
+            "Backside 180", "Backside 360", "Backside Caballerial", "Backside Half Cab", "Fakie Ollie",
+            "Frontside 180", "Frontside 360", "Frontside Caballerial", "Frontside Half Cab", "Kickturn",
+            "Nollie", "Nollie Backside 180", "Nollie Backside 360", "Nollie Frontside 180", "Nollie Frontside 360",
+            "Ollie", "Ollie North", "Ollie South", "Powerslide", "Switch Backside 180",
+            "Switch Backside 360", "Switch Frontside 180", "Switch Frontside 360", "Switch Ollie", "Tic-Tac"
+        ];
+
+        const FLIP_TRICKS = [
+            "360 Flip", "360 Hardflip", "360 Ollie Heelflip", "360 Ollie Kickflip", "360 Pop Shove-it",
+            "360 Shuvit", "540 Flip", "720 Flip", "Alpha Flip", "Anti Casper Flip",
+            "Backside Bigspin", "Backside Flip", "Backside Half Cab Heelflip", "Backside Half Cab Kickflip",
+            "Backside Heelflip", "Backside Kickflip", "Big Heelflip", "Bigflip", "Biggerflip",
+            "Biggerspin", "Bigspin", "Bubble Flip", "Bullflip", "Caballerial Flip",
+            "Camel Flip", "Casper Flip", "Daydream Flip", "De Comply", "Disco Flip",
+            "Double Heelflip", "Double Kickflip", "Dragon Flip", "Fakie 360 Flip", "Fakie 360 Hardflip",
+            "Fakie Backside Bigspin", "Fakie Backside Pop Shove-it", "Fakie Frontside Bigspin",
+            "Fakie Frontside Pop Shove-it", "Fakie Hardflip", "Fakie Heelflip", "Fakie Inward Heelflip",
+            "Fakie Kickflip", "Fakie Varial Heelflip", "Fakie Varial Kickflip", "Feather Flip",
+            "Fingerflip", "Forward Flip", "Front Foot Impossible", "Frontside 360 Pop Shove it",
+            "Frontside Bigspin", "Frontside Flip", "Frontside Half Cab Heelflip",
+            "Frontside Half Cab Kickflip", "Frontside Heelflip", "Frontside Kickflip",
+            "Frontside Pop Shove-it", "Gazelle Flip", "Gazelle Spin", "Ghetto Bird", "Gingersnap",
+            "Grape Flip", "Half Cab", "Handstand Flip", "Hardflip", "Haslam Flip", "Heelflip",
+            "Hospital Flip", "Illusion Flip", "Impossible", "Inward Heelflip", "Jesus Flip",
+            "Kickback Flip", "Kickflip", "Kiwi Flip", "Laser Flip", "Late Kickflip", "Nerd Flip",
+            "Nightmare Flip", "No Comply", "Nollie 360 Flip", "Nollie 360 Hardflip",
+            "Nollie 360 Pop Shove-it", "Nollie Backside Bigspin", "Nollie Backside Heelflip",
+            "Nollie Backside Kickflip", "Nollie Backside Pop Shove-it", "Nollie Frontside Bigspin",
+            "Nollie Frontside Heelflip", "Nollie Frontside Kickflip", "Nollie Frontside Pop Shove-it",
+            "Nollie Hardflip", "Nollie Heelflip", "Nollie Impossible", "Nollie Inward Heelflip",
+            "Nollie Kickflip", "Nollie Laser Flip", "Nollie Varial Heelflip", "Nollie Varial Kickflip",
+            "Ollie North", "Ollie South", "Orange Flip", "Plasma Spin", "Pressure Flip",
+            "Rail Flip", "Semi Flip", "Sex Change", "Shuvit", "Sigma Flip", "Switch 360 Flip",
+            "Switch 360 Hardflip", "Switch Backside Bigspin", "Switch Backside Heelflip",
+            "Switch Backside Kickflip", "Switch Backside Pop Shove-it", "Switch Frontside Bigspin",
+            "Switch Frontside Heelflip", "Switch Frontside Kickflip", "Switch Frontside Pop Shove-it",
+            "Switch Hardflip", "Switch Heelflip", "Switch Inward Heelflip", "Switch Kickflip",
+            "Switch Laser Flip", "Switch Varial Heelflip", "Switch Varial Kickflip", "Toeflip",
+            "Triple Kickflip", "Underflip", "Varial Heelflip", "Varial Kickflip"
+        ];
+
+        // Combine into unified list with unique IDs
+        const ALL_TRICKS = [
+            ...BASIC_TRICKS.map((name, i) => ({ id: `basic-${i}-${name}`, name, category: 'Basic Tricks' })),
+            ...FLIP_TRICKS.map((name, i) => ({ id: `flip-${i}-${name}`, name, category: 'Flip and Shove-It Tricks' }))
+        ];
+
+        // State
+        let tricksData = {}; // Map of trick.id -> { id, videoBlob, videoUrl, note, updatedAt }
+        let currentFilter = 'all'; // 'all' | 'done' | 'todo'
+        let searchQuery = '';
+        let activeTrick = null;
+        let currentObjectUrl = null;
+        let db = null;
+
+        // ==========================================
+        // 2. INDEXEDDB STORAGE
+        // ==========================================
+        const DB_NAME = 'SkateCheckDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'trickRecords';
+
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onupgradeneeded = (e) => {
+                    const database = e.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                    }
+                };
+                request.onsuccess = (e) => {
+                    db = e.target.result;
+                    resolve(db);
+                };
+                request.onerror = (e) => {
+                    console.error('IndexedDB error:', e.target.error);
+                    reject(e.target.error);
+                };
+            });
+        }
+
+        function loadAllRecords() {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readonly');
+                const store = tx.objectStore(STORE_NAME);
+                const request = store.getAll();
+                request.onsuccess = () => {
+                    tricksData = {};
+                    request.result.forEach(item => {
+                        tricksData[item.id] = item;
+                    });
+                    resolve();
+                };
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        function saveRecord(record) {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const request = store.put(record);
+                request.onsuccess = () => {
+                    tricksData[record.id] = record;
+                    resolve();
+                };
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        function hasVideo(trickId) {
+            const rec = tricksData[trickId];
+            return Boolean(rec && (rec.videoBlob || rec.videoUrl));
+        }
+
+        // ==========================================
+        // 3. UI HELPERS & RENDERING
+        // ==========================================
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2600);
+        }
+
+        function updateProgress() {
+            const total = ALL_TRICKS.length;
+            const done = ALL_TRICKS.filter(t => hasVideo(t.id)).length;
+            const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+
+            document.getElementById('progress-text').textContent = `${done} / ${total} (${pct}%)`;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+
+            // Category counters
+            const basicDone = ALL_TRICKS.filter(t => t.category === 'Basic Tricks' && hasVideo(t.id)).length;
+            document.getElementById('basic-count').textContent = `${basicDone} / ${BASIC_TRICKS.length}`;
+
+            const flipDone = ALL_TRICKS.filter(t => t.category === 'Flip and Shove-It Tricks' && hasVideo(t.id)).length;
+            document.getElementById('flip-count').textContent = `${flipDone} / ${FLIP_TRICKS.length}`;
+        }
+
+        function createTrickCard(trick) {
+            const completed = hasVideo(trick.id);
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = `group relative text-left p-4 rounded-xl border transition-all duration-200 flex flex-col justify-between min-h-[84px] focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                completed
+                    ? 'bg-emerald-950/30 border-emerald-500/50 hover:border-emerald-400 shadow-sm shadow-emerald-500/10'
+                    : 'bg-slate-800/80 border-slate-700/80 hover:bg-slate-700/80 hover:border-slate-600'
+            }`;
+
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-2 w-full">
+                    <span class="font-semibold text-sm sm:text-[15px] leading-snug ${completed ? 'text-white' : 'text-slate-200 group-hover:text-white'}">
+                        ${trick.name}
+                    </span>
+                    <span class="shrink-0 w-6 h-6 rounded-full flex items-center justify-center transition ${
+                        completed
+                            ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30'
+                            : 'bg-slate-900/60 border border-slate-700 text-transparent group-hover:border-slate-500'
+                    }">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                    </span>
+                </div>
+                <div class="mt-2.5 flex items-center justify-between text-[11px] font-medium">
+                    <span class="${completed ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-400'}">
+                        ${completed ? 'Video toegevoegd' : 'Tik om video toe te voegen'}
+                    </span>
+                </div>
+            `;
+
+            card.addEventListener('click', () => openModal(trick));
+            return card;
+        }
+
+        function renderTricks() {
+            const basicGrid = document.getElementById('grid-basic');
+            const flipGrid = document.getElementById('grid-flip');
+            basicGrid.innerHTML = '';
+            flipGrid.innerHTML = '';
+
+            const q = searchQuery.trim().toLowerCase();
+
+            const filtered = ALL_TRICKS.filter(trick => {
+                const matchesSearch = trick.name.toLowerCase().includes(q);
+                const completed = hasVideo(trick.id);
+                const matchesFilter =
+                    currentFilter === 'all' ||
+                    (currentFilter === 'done' && completed) ||
+                    (currentFilter === 'todo' && !completed);
+                return matchesSearch && matchesFilter;
+            });
+
+            let basicVisible = 0;
+            let flipVisible = 0;
+
+            filtered.forEach(trick => {
+                const card = createTrickCard(trick);
+                if (trick.category === 'Basic Tricks') {
+                    basicGrid.appendChild(card);
+                    basicVisible++;
+                } else {
+                    flipGrid.appendChild(card);
+                    flipVisible++;
+                }
+            });
+
+            document.getElementById('section-basic').classList.toggle('hidden', basicVisible === 0);
+            document.getElementById('section-flip').classList.toggle('hidden', flipVisible === 0);
+            document.getElementById('empty-state').classList.toggle('hidden', filtered.length > 0);
+
+            updateProgress();
+        }
+
+        // ==========================================
+        // 4. MODAL LOGIC
+        // ==========================================
+        const modalEl = document.getElementById('trick-modal');
+        const videoPlayer = document.getElementById('modal-video-player');
+        const videoPreviewContainer = document.getElementById('video-preview-container');
+        const statusBadge = document.getElementById('modal-status-badge');
+        const deleteVideoBtn = document.getElementById('delete-video-btn');
+        const videoUrlInput = document.getElementById('video-url-input');
+        const noteInput = document.getElementById('trick-note-input');
+        const videoFileInput = document.getElementById('video-file-input');
+
+        function revokeCurrentVideoUrl() {
+            if (currentObjectUrl) {
+                URL.revokeObjectURL(currentObjectUrl);
+                currentObjectUrl = null;
+            }
+        }
+
+        function refreshModalVideoUI(record) {
+            revokeCurrentVideoUrl();
+            videoPlayer.pause();
+            videoPlayer.removeAttribute('src');
+
+            if (record && record.videoBlob) {
+                currentObjectUrl = URL.createObjectURL(record.videoBlob);
+                videoPlayer.src = currentObjectUrl;
+                videoPreviewContainer.classList.remove('hidden');
+                statusBadge.classList.remove('hidden');
+                statusBadge.classList.add('flex');
+                deleteVideoBtn.classList.remove('hidden');
+                deleteVideoBtn.classList.add('flex');
+            } else if (record && record.videoUrl) {
+                videoPlayer.src = record.videoUrl;
+                videoPreviewContainer.classList.remove('hidden');
+                statusBadge.classList.remove('hidden');
+                statusBadge.classList.add('flex');
+                deleteVideoBtn.classList.remove('hidden');
+                deleteVideoBtn.classList.add('flex');
+            } else {
+                videoPreviewContainer.classList.add('hidden');
+                statusBadge.classList.add('hidden');
+                statusBadge.classList.remove('flex');
+                deleteVideoBtn.classList.add('hidden');
+                deleteVideoBtn.classList.remove('flex');
+            }
+        }
+
+        function openModal(trick) {
+            activeTrick = trick;
+            const record = tricksData[trick.id] || { id: trick.id, videoBlob: null, videoUrl: '', note: '' };
+
+            document.getElementById('modal-category').textContent = trick.category;
+            document.getElementById('modal-title').textContent = trick.name;
+            videoUrlInput.value = record.videoUrl || '';
+            noteInput.value = record.note || '';
+            videoFileInput.value = '';
+
+            refreshModalVideoUI(record);
+
+            modalEl.classList.remove('hidden');
+            modalEl.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+        }
+
+        function closeModal() {
+            videoPlayer.pause();
+            revokeCurrentVideoUrl();
+            modalEl.classList.add('hidden');
+            modalEl.classList.remove('flex');
+            document.body.classList.remove('overflow-hidden');
+            activeTrick = null;
+        }
+
+        // Event Listeners for Modal
+        document.getElementById('close-modal-btn').addEventListener('click', closeModal);
+        modalEl.addEventListener('click', (e) => {
+            if (e.target === modalEl) closeModal();
+        });
+
+        // Handle local file upload
+        videoFileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file || !activeTrick) return;
+
+            const existing = tricksData[activeTrick.id] || { id: activeTrick.id, note: '' };
+            const updated = {
+                ...existing,
+                videoBlob: file,
+                videoUrl: '', // Clear URL if local file uploaded
+                note: noteInput.value,
+                updatedAt: Date.now()
+            };
+
+            try {
+                await saveRecord(updated);
+                videoUrlInput.value = '';
+                refreshModalVideoUI(updated);
+                renderTricks();
+                showToast(`Video opgeslagen voor ${activeTrick.name}!`);
+            } catch (err) {
+                console.error(err);
+                showToast('Fout bij opslaan van video. Probeer een kleiner bestand.');
+            }
+        });
+
+        // Handle URL save
+        document.getElementById('save-url-btn').addEventListener('click', async () => {
+            const url = videoUrlInput.value.trim();
+            if (!url || !activeTrick) {
+                showToast('Plak eerst een geldige video-URL.');
+                return;
+            }
+            const existing = tricksData[activeTrick.id] || { id: activeTrick.id, note: '' };
+            const updated = {
+                ...existing,
+                videoBlob: null,
+                videoUrl: url,
+                note: noteInput.value,
+                updatedAt: Date.now()
+            };
+            await saveRecord(updated);
+            refreshModalVideoUI(updated);
+            renderTricks();
+            showToast(`Video-link gekoppeld aan ${activeTrick.name}!`);
+        });
+
+        // Handle Delete Video
+        deleteVideoBtn.addEventListener('click', async () => {
+            if (!activeTrick) return;
+            const existing = tricksData[activeTrick.id] || { id: activeTrick.id };
+            const updated = {
+                ...existing,
+                videoBlob: null,
+                videoUrl: '',
+                note: noteInput.value,
+                updatedAt: Date.now()
+            };
+            await saveRecord(updated);
+            videoUrlInput.value = '';
+            refreshModalVideoUI(updated);
+            renderTricks();
+            showToast('Video verwijderd.');
+        });
+
+        // Handle Save Note & Close
+        document.getElementById('save-note-btn').addEventListener('click', async () => {
+            if (!activeTrick) return;
+            const existing = tricksData[activeTrick.id] || { id: activeTrick.id, videoBlob: null, videoUrl: '' };
+            const updated = {
+                ...existing,
+                note: noteInput.value,
+                updatedAt: Date.now()
+            };
+            await saveRecord(updated);
+            renderTricks();
+            closeModal();
+        });
+
+        // ==========================================
+        // 5. SEARCH & FILTER EVENTS
+        // ==========================================
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderTricks();
+        });
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => {
+                    b.classList.remove('bg-emerald-500', 'text-slate-950', 'shadow-md', 'shadow-emerald-500/20');
+                    b.classList.add('bg-slate-800', 'text-slate-300', 'border', 'border-slate-700');
+                });
+                btn.classList.add('bg-emerald-500', 'text-slate-950', 'shadow-md', 'shadow-emerald-500/20');
+                btn.classList.remove('bg-slate-800', 'text-slate-300', 'border', 'border-slate-700');
+
+                currentFilter = btn.dataset.filter;
+                renderTricks();
+            });
+        });
+
+        // ==========================================
+        // 6. INITIALIZATION
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                await initDB();
+                await loadAllRecords();
+            } catch (err) {
+                console.warn('IndexedDB kon niet worden gestart:', err);
+                showToast('Let op: lokale opslag is niet beschikbaar in deze browser.');
+            }
+            renderTricks();
+        });
+    </script>
+</body>
+</html>
