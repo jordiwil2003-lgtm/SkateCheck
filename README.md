@@ -1,2 +1,0 @@
-# SkateCheck
-Track Your Tricks!
